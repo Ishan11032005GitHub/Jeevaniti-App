@@ -18,7 +18,8 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { Ionicons as Icon } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
-import { allowed, booking, reading } from "./routes";
+import { allowed, booking, reading, DRISHTI } from "./routes";
+import { PermissionsAndroid } from "react-native";
 import { root } from "./core";
 
 const ink = "#271b40",
@@ -72,10 +73,22 @@ function Panel({
   const mine = path === "/my-bookings",
     detail =
       path.startsWith("/pages/astrologer-") || path.startsWith("/products/");
+  const drishti = path === "/drishti";
+  const [mic, setMic] = useState(Platform.OS !== "android");
+  useEffect(() => {
+    if (!drishti || Platform.OS !== "android") return;
+    PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, {
+      title: t("Microphone for Drishti", "दृष्टि के लिए माइक्रोफ़ोन"),
+      message: t("Allow the microphone to talk to Drishti by voice. You can still type if you deny.", "आवाज़ से बात करने के लिए माइक की अनुमति दें। मना करने पर भी आप लिख सकते हैं।"),
+      buttonPositive: t("Allow", "अनुमति दें"),
+    }).catch(() => {}).finally(() => setMic(true));
+  }, [drishti]);
   const kundali = path === "/kundali",
     native = kundali || !!item || moon || help || mine || detail;
-  const url = web || (native ? null : root + path);
-  const label = kundali
+  const url = web || (drishti ? DRISHTI : native ? null : root + path);
+  const label = drishti
+    ? t("Drishti AI", "दृष्टि AI")
+    : kundali
     ? t("Kundali", "कुंडली")
     : mine
       ? t("My bookings", "मेरी बुकिंग")
@@ -162,7 +175,7 @@ function Panel({
           {studio?.pages?.[cart ? "checkout" : "privacy"] &&
             url &&
             !web &&
-            (cart || (!account && !native && !moonWeb)) && (
+            (cart || (!account && !native && !moonWeb && !drishti)) && (
               <ScrollView style={{ maxHeight: 160 }}>
                 <Display
                   studio={studio}
@@ -171,7 +184,14 @@ function Panel({
                 />
               </ScrollView>
             )}
-          {url ? (
+          {drishti && busy && !error && (
+            <Text style={{ ...body, fontSize: 13, textAlign: "center", padding: 8 }}>
+              {t("Waking Drishti up… the first load can take up to a minute.", "दृष्टि शुरू हो रही है… पहली बार में एक मिनट तक लग सकता है।")}
+            </Text>
+          )}
+          {drishti && !mic ? (
+            <ActivityIndicator color={accent} style={{ padding: 20 }} />
+          ) : url ? (
             error || !allowed(url) ? (
               <View style={{ ...card, margin: 20 }}>
                 <Text style={body}>
@@ -236,6 +256,15 @@ function Panel({
                   allowsLinkPreview={false}
                   allowsBackForwardNavigationGestures={false}
                   dataDetectorTypes="none"
+                  {...(drishti
+                    ? {
+                        mediaCapturePermissionGrantType: "grantIfSameHostElsePrompt",
+                        allowsInlineMediaPlayback: true,
+                        mediaPlaybackRequiresUserAction: false,
+                        javaScriptEnabled: true,
+                        domStorageEnabled: true,
+                      }
+                    : {})}
                 />
               </View>
             )

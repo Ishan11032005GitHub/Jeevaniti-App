@@ -1,9 +1,13 @@
 const { root } = require("./core");
+// Drishti AI (Jeevaniti's own assistant). Exact host only — never all of onrender.com.
+const DRISHTI = "https://drishti-2oe9.onrender.com/";
+const EXACT = ["drishti-2oe9.onrender.com"];
 function allowed(url) {
   if (typeof url !== "string" || /[\s\\]/.test(url)) return false;
   const m = url.match(/^https:\/\/([a-z0-9.-]+)(?::443)?(?:[/?#]|$)/i);
   if (!m) return false;
   const host = m[1].toLowerCase();
+  if (EXACT.includes(host)) return true;
   return [
     "jeevaniti.com",
     "shopify.com",
@@ -37,4 +41,4 @@ function reading(data) {
     ),
   };
 }
-module.exports = { allowed, booking, reading };
+module.exports = { allowed, booking, reading, DRISHTI };

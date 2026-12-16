@@ -86,7 +86,7 @@ function whenLabel(slot) {
 }
 function notifyBooking(id, title, text) {
   const b = one("SELECT uid,name,slot FROM bookings WHERE id=?", id);
-  if (b?.uid) push.toUser(b.uid, title, text.replace("{name}", b.name).replace("{when}", whenLabel(b.slot)), { screen: "bookings", id }).catch(() => {});
+  if (b?.uid) push.toUser(b.uid, title, text.replace("{name}", b.name).replace("{when}", whenLabel(b.slot)), { screen: "bookings", open: "/my-bookings", id }).catch(() => {});
 }
 function check(ok, msg = "Invalid input", status = 400) {
   if (!ok) throw Object.assign(Error(msg), { status });
@@ -288,6 +288,7 @@ async function api(route, b, token, ip) {
       studio: {
         ...c.studio,
         consultationPayment: paymentSettings,
+        auth: { otp: otp.enabled() },
         shopPayment: shopPaymentSettings,
         settings: {...c.studio.settings,enabled:shopPaymentSettings.enabled},
         offers: undefined,

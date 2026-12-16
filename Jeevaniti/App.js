@@ -6,6 +6,8 @@ import HomeMore from "./HomeMore";
 import Display, { uri } from "./Display";
 import { request } from "./Consult";
 import Sky from "./Sky";
+import Curious from "./Curious";
+import { onPushOpen } from "./push";
 import React, { useState, useEffect } from "react";
 import {
   View as V,
@@ -249,6 +251,7 @@ export default function App() {
   const [initialSign,setSign]=useState(null);
   const trail=React.useRef([]);
   const [inside, open] = useState(null);
+  useEffect(() => onPushOpen((p) => open(p)), []);
   const [payment,setPayment]=useState(null);
   const [checking,setChecking]=useState(false);
   const pending=React.useRef(false);
@@ -859,9 +862,10 @@ export default function App() {
                       ))}
                     </V>
                     <V style={{...box,padding:14,gap:10}}>
-                      <T style={title}>{t("What’s on your mind?","आपके मन में क्या है?")}</T>
+                      <Curious t={t} color={plum} onPick={(key)=>{go(1);search(key)}}/>
+                      <T style={{...title,fontSize:15}}>{t("What’s on your mind?","आपके मन में क्या है?")}</T>
                       <V style={{flexDirection:"row",flexWrap:"wrap",gap:7}}>{[["marriage","Marriage","विवाह"],["career","Career","करियर"],["relationship","Love","प्रेम"],["business","Business","व्यापार"],["family","Family","परिवार"],["vastu","Vastu","वास्तु"]].map(([key,en,hi])=><P key={key} onPress={()=>{go(1);search(key)}} style={{backgroundColor:"#f2ebfa",paddingHorizontal:12,paddingVertical:10,borderRadius:20}}><T style={{fontSize:13,fontWeight:"700",color:plum}}>{t(en,hi)}</T></P>)}</V>
-                      <Button light icon="chatbubble-ellipses-outline" label={t("Talk to Dristi · Website","दृष्टि से बात करें · वेबसाइट")} onPress={()=>openSite("/pages/dristi")}/>
+                      <Button icon="chatbubble-ellipses-outline" label={t("Talk to Drishti AI","दृष्टि AI से बात करें")} onPress={()=>open("/drishti")}/>
                     </V>
                     <V style={{ ...row, justifyContent: "space-between" }}>
                       {heading("Our astrologers", "हमारे ज्योतिषी")}
