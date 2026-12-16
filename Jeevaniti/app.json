@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Jeevaniti",
+    "slug": "jeevaniti-mobile",
+    "version": "1.5.10",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "jeevaniti",
+    "splash": {
+      "backgroundColor": "#faf8fc",
+      "image": "./assets/splash.png",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jeevaniti.mobile",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.jeevaniti.mobile",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": false
+          }
+        }
+      ]
+    ],
+    "owner": "chat785gpt",
+    "extra": {
+      "eas": {
+        "projectId": "f0304e98-ddc8-468b-8413-76506a6161d8"
+      }
+    }
+  }
+}

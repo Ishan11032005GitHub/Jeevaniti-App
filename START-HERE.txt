@@ -1,0 +1,56 @@
+Jeevaniti V7.11 Online Test — app build 1.5.10
+1. Extract this ZIP to a new folder.
+2. Double-click Build-Android.cmd. Online URL is already configured: https://jeevaniti-backend-test.onrender.com
+3. Let the script prepare the India dataset and build the APK. Do not select a Wi-Fi IP.
+4. Open the new EAS build link on your phone and install the new test APK.
+5. Sign in only with dummy data. Do not accept real payments or publicly distribute the test APK.
+The online admin uses Render's ADMIN_KEY, not the old local owner key. Render's free storage is ephemeral. The previous local server and its database are not changed.
+App startup fix has passed birthplace unit tests; signed Android APK still requires phone testing.
+
+---
+
+V7.11 - App startup / India location asset fix (App 1.5.10)
+
+1. Keep your existing V7.9 admin server running. Do not import or reset any admin data.
+2. Extract this ZIP into a new V7.11 folder.
+3. Double-click Build-Android.cmd and choose your Wi-Fi address. The build downloads and prepares the India dataset if needed. Keep the command window open; the full dataset is required.
+4. Open the NEW EAS build link and install the new APK over the previous app. Do not clear data or uninstall unless you have backed up anything important.
+5. Open the app, then check Kundali > Birthplace > State > Search. Test with airplane mode if the app is already available; the location search itself uses bundled files.
+
+Changes: 36 GeoNames state/UT location payloads are packaged as separate static text assets instead of JS JSON modules. The selected state's data is read asynchronously only in the birthplace picker, with loading, error and retry states. Search avoids Unicode-property regexp syntax. No server, payments, content or Shopify settings changed.
+The full GeoNames file is generated during build; this source ZIP contains only seed data. GeoNames coverage is not guaranteed for every settlement. Manual birthplace entry remains available.
+Verification: offline location unit tests pass; full EAS/Android runtime has not been verified here. The actual crash cause needs device logs if the issue persists.
+
+
+---
+
+Older release notes (historical; follow the V7.11 instructions above):
+
+JEEVANITI V7.5 | In-app Shop Checkout | App 1.5.5
+LOCAL SANDBOX ONLY. Do not enter real customer data, live keys or real payment details.
+
+1. Extract to a NEW folder. Stop every older admin server (Ctrl+C).
+2. Run Import-Data.cmd. Select the actual V7.3 server\data folder. Original data stays unchanged. Do not start new admin first.
+3. Run Start-Admin.cmd. Open http://127.0.0.1:4317 and use the existing admin key.
+4. Open Payments > Consultation payment gateway. Select Razorpay.
+5. In an authorized Razorpay account, use Test Mode and obtain test keys. Enter both fields on the local admin page only. Check Enable Razorpay test payments and Save payment settings. Test connection checks the actual Razorpay API. Secret is stored only in the private local database, not returned to the app. Keep the database and backups private.
+6. Run Build-Android.cmd, choose the correct Wi-Fi IP and build a NEW APK. Build script installs official react-native-razorpay@3.0.0 and updates the package lock before EAS build; internet required. Install the new APK. Do not use Expo Go for native checkout.
+7. In the app sign in with dummy details, choose an available consultation slot and enter mode and concern. Book & Pay opens native Razorpay test checkout. Check or resume pending test payments in My bookings. Only a captured order matching the stored amount/currency is confirmed. Enable auto-capture in Razorpay test settings if necessary. No live payments are supported.
+8. Admin > Bookings > Review shows test order ID, payment ID and status. Check payment reconciles an order. Close checkout on phone before discarding an unpaid TEST hold; this releases the slot. Never treat a test booking as paid in production. Refunds are not implemented.
+9. Shiprocket Checkout can be selected and saved as a future preference with Enable Razorpay test payments unchecked. Consultation payment is disabled when Shiprocket is selected. Its service checkout and verification adapter must be built and tested before enabling. Product checkout unchanged.
+10. After first native APK installation, supported gateway settings refresh from server (on reopen or periodic refresh); no rebuild needed for Razorpay test credentials or on/off. Adding a new native gateway may require a rebuild.
+
+Backend integration tests with mocked Razorpay passed. 13/14 core tests passed; Kundali test blocked by missing astronomy-engine. Android build, actual Razorpay calls, UI tests, webhook reconciliation and production controls not verified in this environment. For manual npm setup: cd Jeevaniti, npm ci, npm install --save-exact react-native-razorpay@3.0.0.
+For live release require HTTPS, encrypted secret storage, webhook verification, capture/refund reconciliation, expiry rules and device testing. Do not use this LAN sandbox in production.
+
+V7.4: Payments > Shop & product payments saves an independent route. Existing Shopify/Shiprocket store-hosted route is unchanged. Razorpay shop is NOT integrated; selecting it pauses app checkout. Restore Shopify/Shiprocket to continue. Actual native shop checkout and Shopify order/payment integration remain pending. Checkout & hours retains master shop enable/disable.
+
+V7.5: Buy Now and cart open the native order summary, then Shopify Checkout Kit. No automatic browser launch. Shop Razorpay remains paused; test the existing Shiprocket checkout compatibility on a real phone.
+
+V7.6: Admin > Branding. Use Build-Android.cmd after saving a new launcher icon. See V7.6-CHANGES.txt.
+
+V7.7: Kundali date/time selection and searchable offline birthplace list. See V7.7-CHANGES.txt.
+
+V7.8: Admin-only Product Orders. See V7.8-CHANGES.txt. No APK build required for this admin feature.
+
+V7.9: Order Source labels and page filter; requires APK rebuild for new app source marker. See V7.9-CHANGES.txt.

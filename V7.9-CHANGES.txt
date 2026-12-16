@@ -1,0 +1,6 @@
+V7.9 ORDER SOURCE (mobile 1.5.8 and admin)
+- Native checkout appends Shopify's documented cart attribute jeevaniti_order_source=mobile_app, preserving validated variants and discounts.
+- Product Orders reads Shopify customAttributes and sourceName; exact marker -> App; unmarked Shopify web -> Website / untagged; other source -> Other channel; missing or conflicting markers -> Unknown. This is operational attribution, not cryptographic proof. Older app orders and providers that drop the marker cannot be reliably identified.
+- Order Source dropdown filters the current page of up to 20 records. Use Next page to see more. No fabricated source or orders. No change to payment processing.
+- Install in a fresh folder, stop servers, import latest working server/data, start admin, connect a development Shopify store with read_orders, rebuild APK. Verify a development-store order contains the attribute before relying on source labels. Do not process real payments in local test mode.
+- 5 backend tests passed and 17 core tests passed; Kundali calculation test failed due to missing astronomy-engine in the test environment. Jest/Android build and real Shopify order attribution not run.

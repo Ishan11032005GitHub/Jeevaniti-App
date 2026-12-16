@@ -1,0 +1,10 @@
+V7.10 - India Birthplace Search (App 1.5.9)
+
+- Birthplace selector includes all 28 states and 8 union territories. Select state/UT, then search city/town/village. District labels distinguish places where GeoNames supplies ADM2 information.
+- Builds automatically download the official GeoNames IN.zip (CC BY 4.0), generate state-specific JSON and require nonempty coverage for all 36 state/UT codes and at least 10,000 populated places. GeoNames is not guaranteed to list every settlement. Records with missing/unrecognized state codes are excluded and counted.
+- Once bundled, search is offline, with approximate coordinates, India UTC +5:30, and historical offset check retained. Search shows up to 40 ranked results; type a more specific name. Manual entry remains for missing places.
+- The shipped source ZIP contains the original 30-place fallback only; the full data file could not be downloaded in the development environment. Do not distribute a preview using the fallback. The Windows build script stops if the full dataset cannot be prepared.
+- To prepare separately, double-click Prepare-India-Locations.cmd; or download https://download.geonames.org/export/dump/IN.zip and drag the ZIP onto that CMD file. Then run Build-Android.cmd.
+- Existing V7.9 server is unchanged. You can keep it running (including its Shopify session) and build the new APK from this extracted folder without importing data or starting a second server. For later server migration, back up and import from the server folder you actually used.
+- Data attribution: GeoNames, https://www.geonames.org/export/ (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/), transformed/filtered for Jeevaniti.
+- Real dataset download, Windows preparation, Expo APK and Kundali astronomical accuracy remain to be tested.

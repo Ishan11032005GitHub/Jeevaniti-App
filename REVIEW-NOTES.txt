@@ -1,0 +1,20 @@
+Jeevaniti V6.3 (1.4.3) - source review and fixes
+
+CHANGED
+- Removed native WebView from purchase flow. External browser opens Shopify storefront cart with exact selected variant IDs, quantity and active offer code. Storefront route is intentional so the merchant's own cart checkout button can run its installed integration. No payment success is inferred from the browser return. Browser launch failures have a retry screen.
+- Fresh app configuration and stock check at checkout, hidden product and minimum subtotal checks, price-change warning, expired offer exclusion and duplicate checkout tap prevention.
+- Bundled 27-product / 48-profile snapshot available at startup. Public catalog refresh is attempted even if admin API is unavailable. Checkout and admin features still require existing admin API. Stored bag/favourites are validated.
+- Product and review payload validation, account token validation, image error recovery, review input checks, and safer review pagination. Original product details, recommendations, reviews, logo assets, theme, languages, consultation, horoscope and Kundali retained.
+- One bundled product (Raw Moroccan Selenite Plate) has only three distinct photos; extra gallery view is a clearly marked zoom, not a new photo. Add actual fourth photo in Shopify or admin gallery.
+- Existing Expo project/account/package ID retained; app and npm package versions aligned to 1.4.3. Updated checkout UI test to mock browser handoff.
+
+VERIFICATION IN THIS ENVIRONMENT
+- 10 dependency-free Node tests passed, including checkout URL, quantity, expiry, malformed product, gallery, routes and numerology checks.
+- 17 JS/JSX files parsed with zero syntax diagnostics.
+- Full Jest React Native UI suite, astronomy-engine Kundali reference test and actual APK/device build could not run: npm registry DNS unavailable here, dependencies not installed, no Android device or Expo account access. Run npm ci and npm test locally before release.
+- No live order/payment performed. Provider integration on real cart, UPI/COD, coupons, order status and review moderation need device/admin acceptance testing. Browser handoff avoids the old checkout WebView path; it does not prove the original native crash cause. Other app WebViews remain for non-payment routes.
+
+ADMIN / PRODUCTION LIMITATIONS
+- Uploaded ZIP only contained mobile source, not V6.1 admin backend or database; existing admin code/data unchanged and not audited. API-dependent mobile reviews, approvals, appointments and accounts remain dependent on it.
+- Current connection.json is loopback placeholder, rewritten by Build-Android.cmd. On a physical phone it will not work until configured. Local HTTP is development-only and transmits account data without transport encryption; use a trusted private network with test accounts, and HTTPS for real customers. Public deployment needs secure hosted API, server-side auth and rate limits verified separately.
+- Existing sign-in is mobile number + password, not OTP verification. App does not contain Shiprocket direct API integration, provider credentials or verified payment callbacks. It uses the existing storefront integration, subject to actual website configuration. No fake reviews or product images added.

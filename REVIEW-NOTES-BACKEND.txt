@@ -1,0 +1,8 @@
+V6.3 combined package: existing V6.1 Node.js/SQLite admin + V6.3 app.
+Preserves API routes and database schema, admin UI and app assets.
+Added explicit offline import and backup with destination protection and SQLite
+integrity checks, first-run fresh-database warning, backend test launcher.
+Server: malformed JSON/array rejection, duplicate registration race check,
+limited cleanup of expired authentication throttling entries.
+No user database or secret from prior installation was supplied or included.
+Local HTTP for dummy-data testing only. Live hosting and payment not verified.

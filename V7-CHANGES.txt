@@ -1,0 +1,18 @@
+JEEVANITI V7.0 | App 1.5.0 | Mobile source upgrade
+
+CHANGES
+- Homepage: visible 12-rashi grid, current IST date, topic filters, Dristi website shortcut, compact horizontal astrologer cards, expanded shop categories, existing logo/theme and home shop sections.
+- Horoscope: selects a Moon sign directly; published local data or existing JSON feed, current date verification, loading/retry, sign-specific in-app website fallback and Kundali shortcut. No generated readings passed off as published horoscopes.
+- Booking: seven-day calendar plus later published dates, actual future slots grouped by time of day, 12-hour display, real fee if configured, selected slot, sign-in only when needed, topic and request flow. Expired slots filtered, server still confirms availability. If no real times: website fallback and explicitly labeled layout demo, never submits demo bookings. My bookings separated from pre-booking screen.
+- Shopping: more categories, sorting, result count, quantity selection, subtotal, image error/retry, inaccessible cart items removal, official store links. Existing review submission, recommendations, offer validation and browser checkout maintained.
+- Navigation: resets stale booking/horoscope selections when entering or leaving related pages.
+- Build-App-Preview.cmd lets you build UI without a running admin; Build-Android.cmd still checks real configured LAN/HTTPS server.
+- Server files, DB schema, existing checkout integration, identity/signing and logo assets unchanged.
+
+LIMITS
+No APK or device testing performed. This is source ZIP. Existing server contains no default consultation slots and no daily readings; actual booking times/fees and live horoscope depend on published data. Website horoscope page and astrologer profile were found but JSON endpoint / actual website checkout and Dristi destination could not be verified. Dristi is a website handoff only, not a native AI integration. No new Panchang or notification system added. No fake reviews, prices, times or payment confirmations. Existing one product with three real pictures still uses a labeled zoom. Live checkout/reviews/accounts depend on current local server; production backend deliberately deferred. Hindi UI uses original catalog text where translations are unavailable. Full Jest/Kundali tests require npm dependencies. See test results below.
+
+TEST RESULTS
+20 mobile JS/JSX files parsed with zero syntax diagnostics.
+12 dependency-free Node logic tests passed. Existing SQLite server integration test passed.
+Kundali dependency test not run successfully because astronomy-engine is not installed in this environment; Jest/Android build not run.

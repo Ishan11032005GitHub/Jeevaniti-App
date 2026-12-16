@@ -1,0 +1,6 @@
+V7.7 Kundali form update (app 1.5.7)
+- Choose date using day, month, year selectors; no date format typing required. Leap days and future dates validated.
+- Choose local birth time using hour, minute and AM/PM selectors; exact 24-hour format is generated internally.
+- Search and select from the 30 existing Indian cities, with common English aliases. Selecting a city fills approximate city coordinates and IST. City data is offline; no birth details are sent to a lookup service. For an unlisted city, Advanced location settings supports manual name, coordinates and historical UTC offset. Check UTC for pre-1946 births or non-Indian births.
+- Hide technical fields by default. Field-specific validation, Hindi/English labels, and retained chart calculation engine and branding/payment/checkout.
+- New birth input logic tests passed (3); 17 of 18 core tests passed; existing astronomical chart reference test blocked by missing astronomy-engine in this environment. Backend test passed. JSX syntax check passed. No Android build or UI/device test performed. Full offline city dataset download unavailable; catalogue remains 30 cities, not nationwide exhaustive.

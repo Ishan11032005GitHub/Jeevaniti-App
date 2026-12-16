@@ -1,0 +1,1 @@
+[["Lucknow",26.847,80.946,"","","seed-Lucknow"],["Noida",28.536,77.391,"","","seed-Noida"],["Varanasi",25.318,82.974,"","Banaras,Benares,Kashi","seed-Varanasi"],["Agra",27.176,78.008,"","","seed-Agra"],["Kanpur",26.45,80.33,"","","seed-Kanpur"]]

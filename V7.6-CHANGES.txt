@@ -1,0 +1,7 @@
+V7.6 Branding update (app 1.5.6)
+- Admin > Branding: upload 1024 x 1024 PNG launcher icon (max 2 MB), preview and save, or restore default. Original bundled icon retained.
+- Admin > Branding: existing runtime header logo and support controls, separate from launcher icon.
+- Build-Android.cmd downloads the saved launcher asset, verifies its SHA-256 and PNG dimensions, and sets expo.icon before APK build. Install the new APK for launcher changes. Build-App-Preview uses the last locally prepared icon.
+- Includes V7.5 lock-file dependency correction. Existing app identifier, payment and checkout flows unchanged.
+- Backend integration test including icon upload, permission, validation, persistence, download and reset passed. 14 core logic tests passed; Kundali test blocked by missing astronomy-engine in test environment. Full npm installation, Android build and device testing not performed here.
+- Wishlist, My Orders and tracking remain pending; this is a branding-focused update.

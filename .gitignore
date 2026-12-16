@@ -1,0 +1,7 @@
+server/data/
+.env*
+node_modules/
+dist/
+.expo/
+
+server/import-*/

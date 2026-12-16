@@ -1,0 +1,12 @@
+V7.11 - App startup / India location asset fix (App 1.5.10)
+
+1. Keep your existing V7.9 admin server running. Do not import or reset any admin data.
+2. Extract this ZIP into a new V7.11 folder.
+3. Double-click Build-Android.cmd and choose your Wi-Fi address. The build downloads and prepares the India dataset if needed. Keep the command window open; the full dataset is required.
+4. Open the NEW EAS build link and install the new APK over the previous app. Do not clear data or uninstall unless you have backed up anything important.
+5. Open the app, then check Kundali > Birthplace > State > Search. Test with airplane mode if the app is already available; the location search itself uses bundled files.
+
+Changes: 36 GeoNames state/UT location payloads are packaged as separate static text assets instead of JS JSON modules. The selected state's data is read asynchronously only in the birthplace picker, with loading, error and retry states. Search avoids Unicode-property regexp syntax. No server, payments, content or Shopify settings changed.
+The full GeoNames file is generated during build; this source ZIP contains only seed data. GeoNames coverage is not guaranteed for every settlement. Manual birthplace entry remains available.
+Verification: offline location unit tests pass; full EAS/Android runtime has not been verified here. The actual crash cause needs device logs if the issue persists.
+

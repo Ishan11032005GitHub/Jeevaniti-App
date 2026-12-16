@@ -1,0 +1,6 @@
+ADMIN-ONLY PRODUCT ORDERS UPDATE (mobile source unchanged from V7.7)
+- New Product Orders tab: fetch actual Shopify orders, products, quantities, totals, financial and fulfillment status. Pagination and manual refresh.
+- Includes Shopify website orders; does not distinguish mobile orders. No checkout attempt or unverified payment is treated as an order.
+- Shopify Admin GraphQL 2026-10, read_orders permission. Recent 60 days by default. No customer personal information requested. No write, refund, shipping or cancellation action.
+- Connect on http://127.0.0.1:4317 using a Shopify app installed on a store in your own organization: Client ID and Client Secret, or compatible existing Admin API token. Credentials only in server memory; re-enter after restart. Use a development/test store only until HTTPS and production security are implemented. Rotate exposed owner keys before live use.
+- Mock Shopify tests and existing backend test passed; actual Shopify connection and order retrieval not tested. No new APK needed just for this admin feature.

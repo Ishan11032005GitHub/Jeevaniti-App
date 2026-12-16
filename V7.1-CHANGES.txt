@@ -1,0 +1,7 @@
+V7.1 / 1.5.1
+- Removed duplicate horoscope grid from home; opens from Daily Horoscope banner button only.
+- Daily rollover in IST, foreground refresh, manual refresh of existing sources.
+- Only current-date published readings shown; no invented horoscope data.
+- Existing backend untouched; live publishing depends on existing website/API or admin data.
+- Bottom navigation unchanged in this patch.
+- Updated UI regression test (device/Jest test not run here).

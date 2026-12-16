@@ -1,0 +1,1 @@
+[["Amritsar",31.63,74.87,"","","seed-Amritsar"],["Ludhiana",30.9,75.86,"","","seed-Ludhiana"]]

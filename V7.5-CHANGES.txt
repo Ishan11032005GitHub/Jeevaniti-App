@@ -1,0 +1,7 @@
+V7.5 / 1.5.5
+- Native order review for Buy Now and bag with quantities and item prices.
+- Official Shopify embedded checkout instead of automatic external browser.
+- Direct cart permalink preserves the variant IDs, quantities and valid offer code.
+- Checkout lifecycle: close, error and completion reference. No fabricated paid status.
+- Admin Payments tab and consultation sandbox preserved.
+- Shiprocket checkout compatibility, live shipping/payment and native build need device tests. Shop Razorpay and My Orders/tracking not implemented.
