@@ -1,3 +1,15 @@
+Jeevaniti V7.12 — app build 1.6.0 (see V7.12-CHANGES.txt)
+1. Extract this ZIP to a new folder.
+2. Backend: push this folder to GitHub, then on Render use New > Blueprint and pick render.yaml
+   (Starter plan, keeps data). Or redeploy your existing backend from the server folder.
+   On Render add MSG91_AUTH_KEY, MSG91_TEMPLATE_ID, RAZORPAY_WEBHOOK_SECRET when you have them.
+3. App: double-click Build-Android.cmd (same as before), or on GitHub: Actions > Android build > Run workflow
+   (needs the EXPO_TOKEN secret).
+4. Install the new APK. Test: sign up, Drishti AI, Kundali dasha, a test booking, notifications.
+5. Keep ALLOW_LIVE_PAYMENTS=0 until test payments, webhook and refund all work.
+
+---
+
 Jeevaniti V7.11 Online Test — app build 1.5.10
 1. Extract this ZIP to a new folder.
 2. Double-click Build-Android.cmd. Online URL is already configured: https://jeevaniti-backend-test.onrender.com

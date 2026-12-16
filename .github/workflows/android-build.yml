@@ -1,0 +1,66 @@
+# Builds the Android app on GitHub instead of a Windows PC.
+# One-time setup: GitHub repo → Settings → Secrets and variables → Actions → New secret
+#   EXPO_TOKEN = an access token from https://expo.dev/settings/access-tokens
+# Run: Actions tab → "Android build" → Run workflow. The EAS link appears in the job summary.
+name: Android build
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "EAS profile (preview = installable APK, production = Play Store AAB)"
+        default: preview
+        type: choice
+        options: [preview, production]
+  push:
+    branches: [main]
+    paths: ["Jeevaniti/**", "server/**"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: Jeevaniti/package-lock.json }
+      - name: Server tests
+        working-directory: server
+        run: node --test test.js shop-orders.test.js v712.test.js
+      - name: App tests
+        working-directory: Jeevaniti
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+  build:
+    needs: test
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: Jeevaniti/package-lock.json }
+      - name: Check Expo token
+        run: test -n "${{ secrets.EXPO_TOKEN }}" || (echo "Add the EXPO_TOKEN secret first (see top of this file)." && exit 1)
+      - name: India birthplace data (GeoNames, CC BY 4.0)
+        working-directory: Jeevaniti
+        run: |
+          curl -fsSL --retry 3 -o /tmp/IN.zip https://download.geonames.org/export/dump/IN.zip
+          unzip -o -q /tmp/IN.zip -d /tmp/geo
+          node prepare-places.cjs /tmp/geo/IN.txt
+      - name: Install (plus the two native payment/checkout modules, same as Build-APK.cmd)
+        working-directory: Jeevaniti
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --save-exact react-native-razorpay@3.0.0 @shopify/checkout-sheet-kit@3.9.0 --no-audit --no-fund
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 16.x
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Start EAS build
+        working-directory: Jeevaniti
+        run: |
+          eas build --platform android --profile "${{ inputs.profile }}" --non-interactive --no-wait --json > /tmp/build.json
+          URL=$(node -e "const b=require('/tmp/build.json');console.log('https://expo.dev/accounts/'+b[0].project.ownerAccount.name+'/projects/'+b[0].project.slug+'/builds/'+b[0].id)")
+          echo "### Android ${{ inputs.profile }} build started" >> $GITHUB_STEP_SUMMARY
+          echo "$URL" >> $GITHUB_STEP_SUMMARY
+          echo "$URL"

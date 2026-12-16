@@ -1,0 +1,56 @@
+JEEVANITI V7.12 — App 1.6.0 + backend upgrade
+==============================================
+
+APP (needs a new APK build)
+- SMS code sign-in, register with SMS code, and "Forgot password?" reset.
+  These buttons only appear when the server has SMS configured (MSG91). Otherwise the app works as before.
+- Delete my account (Profile > Consultation account & bookings > Account & privacy). Asks for the password.
+  Unpaid bookings are cancelled; paid records are kept without the name (tax records).
+- Privacy policy link in the same card (https://jeevaniti.com/policies/privacy-policy).
+- Push notifications: booking confirmed/changed, new message from the team, payment, refund,
+  and a reminder about 1 hour before the session. Tapping one opens My bookings.
+- Crash reports: if the app crashes, the error is sent to the admin panel (Dashboard > Crash reports).
+  Users see a "Something went wrong · Try again" screen instead of a blank app.
+- Drishti AI opens inside the app (Home > Talk to Drishti AI). Voice works: the app asks for the microphone once.
+  First open can take up to a minute while the free Render server wakes up.
+- Kundali now shows Vimshottari Dasha: current Mahadasha and Antardasha with dates, plus the full timeline.
+  Same method and year length as the Drishti engine (checked on 500 random charts: identical).
+- Home: "Curious about your Career / Relationship / Health / Family Issue?" — word changes every 2 seconds,
+  same as the website. Tap the word to see matching astrologers.
+- Payment wording switches automatically between TEST and LIVE when the admin enables live keys.
+- Version 1.6.0.
+
+BACKEND (Render redeploy)
+- otp.js: SMS codes via MSG91 (5-minute expiry, 30-second resend, 5 tries, 5 codes/hour per number).
+  OTP_DEV=1 shows the code on screen for testing — never set it on a real server.
+- secrets.js: Razorpay keys encrypted at rest (AES-256-GCM, SECRETS_KEY). Old plain keys are encrypted on first start.
+- push.js: Expo push sending, device tokens, reminders.
+- Razorpay webhook: POST /webhooks/razorpay (set RAZORPAY_WEBHOOK_SECRET; events payment.captured, refund.processed).
+  Bookings get confirmed even if the phone closes before checkout returns.
+- Refunds: admin Booking review > Refund (full refund via Razorpay). New "Refunded" filter.
+- Broadcast: admin can send a push to all app users.
+- Astrologer sync: admin Astrologers tab > "Sync from website" pulls profiles from jeevaniti.com
+  (keeps your fees and slots). Also runs automatically; turn off with ASTROLOGER_FEED_SYNC=0.
+- Backups: every 6 hours, keeps 7. Admin > Download backup.
+- Live payments only when ALLOW_LIVE_PAYMENTS=1. Payment keys can be entered on the online admin when
+  ALLOW_REMOTE_PAYMENT_ADMIN=1.
+- Fixed: Dockerfile did not copy shop-orders.js (the online server would crash on start).
+- render.yaml: one-click Render setup with a persistent disk (Starter plan). Free plan loses all data on restart.
+
+BUILD ON GITHUB (optional, no Windows PC needed)
+- .github/workflows/android-build.yml: runs all tests on every push; "Run workflow" starts an EAS APK/AAB build.
+  Needs one secret: EXPO_TOKEN.
+
+TESTS RUN HERE
+- Server: 7/7 pass. App: 24 unit + 3 UI tests pass (new: OTP register/sign-in/reset, delete account,
+  Drishti screen, rotating hero, dasha). Android bundle export succeeds.
+- NOT verified here: a real phone build, real SMS delivery, real push delivery, real Razorpay webhook/refund,
+  microphone inside the Drishti page on Android/iOS.
+
+WHAT YOU NEED TO SET UP
+1. MSG91 account + DLT-approved OTP template (India SMS rule). Put MSG91_AUTH_KEY and MSG91_TEMPLATE_ID on Render.
+2. Razorpay dashboard > Webhooks: URL https://<your-backend>/webhooks/razorpay, events payment.captured and
+   refund.processed. Put the secret in RAZORPAY_WEBHOOK_SECRET.
+3. Push: Android needs FCM credentials in Expo (eas credentials > Android > FCM V1 service account key).
+   iOS push needs an Apple developer account.
+4. Make sure https://jeevaniti.com/policies/privacy-policy exists and mentions the app (see PRIVACY-DATA-SAFETY.md).
