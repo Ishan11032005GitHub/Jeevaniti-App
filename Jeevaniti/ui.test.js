@@ -178,7 +178,9 @@ test("onboarding, consultation, profile, calculator, shopping and Hindi", async 
   await act(async()=>{ await new Promise(resolve=>setTimeout(resolve,70)); });
   await fill("Search birth city", "Delhi");
   await pick("Delhi");
-  await press("Generate Kundali");
+  // The home tile with the same label sits behind the sheet; tap the form's button (first in tree).
+  await act(async()=>app.root.findAll(n=>typeof n.props.onPress==="function"&&n.findAllByType("Text").some(x=>[x.props.children].flat().join("")==="Generate Kundali"))[0].props.onPress());
+  expect(app.root.findAllByProps({testID:"dasha"}).length).toBeGreaterThan(0);
   expect(
     app.root
       .findAllByType("Text")

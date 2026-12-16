@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, Pressable, TextInput, ScrollView } from "react-native";
 import Svg, { Path, Text as Label } from "react-native-svg";
 import { calculate } from "./chart";
+import { vimshottari, current as currentDasha, HI as lordHi } from "./dasha";
 import { Ionicons as Icon } from "@expo/vector-icons";
 import { pad, daysInMonth, dateValue, timeValue, dateLabel, timeLabel } from "./birth-input";
 import { states, manifest, loadPlaces } from "./india-places";
@@ -134,6 +135,7 @@ function Chart({ chart, t }) {
           </View>
         );
       })}
+      <Dasha chart={chart} t={t} />
       <Text style={txt}>
         {t(
           "Approximate Lahiri ayanamsa · Whole sign houses · Mean lunar nodes. Chart numbers are zodiac signs.",
@@ -141,6 +143,52 @@ function Chart({ chart, t }) {
         )}
       </Text>
     </>
+  );
+}
+function Dasha({ chart, t }) {
+  const [open, setOpen] = useState(false);
+  const data = useMemo(() => {
+    try { return vimshottari(chart.positions[2].longitude, chart.utc); } catch { return null; }
+  }, [chart]);
+  if (!data) return null;
+  const now = currentDasha(data);
+  const lord = (l) => t(l, lordHi[l]);
+  const day = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const year = (d) => d.toLocaleDateString("en-IN", { year: "numeric", timeZone: "Asia/Kolkata" });
+  const nowMs = Date.now();
+  return (
+    <View testID="dasha" style={{ backgroundColor: "#f6f0ff", borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: "#e2d6f5" }}>
+      <Text style={{ ...head, fontSize: 18 }}>{t("Vimshottari Dasha", "विंशोत्तरी दशा")}</Text>
+      {now ? (
+        <>
+          <Text style={txt}>
+            {t("Mahadasha", "महादशा")} · <Text style={{ fontWeight: "700", color: "#3b1d63" }}>{lord(now.md.lord)}</Text> · {t("until", "तक")} {day(now.md.end)}
+          </Text>
+          {now.ad && (
+            <Text style={txt}>
+              {t("Antardasha", "अंतर्दशा")} · <Text style={{ fontWeight: "700", color: "#3b1d63" }}>{lord(now.ad.lord)}</Text> · {day(now.ad.start)} – {day(now.ad.end)}
+            </Text>
+          )}
+        </>
+      ) : (
+        <Text style={txt}>{t("Outside the 120-year cycle", "120 वर्ष चक्र से बाहर")}</Text>
+      )}
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} style={{ paddingVertical: 6 }}>
+        <Text style={{ color: "#59318d", fontWeight: "700" }}>{open ? t("Hide full timeline", "पूरी समयरेखा छिपाएँ") : t("Show full timeline", "पूरी समयरेखा देखें")}</Text>
+      </Pressable>
+      {open && data.periods.map((p) => {
+        const active = p.start.getTime() <= nowMs && nowMs < p.end.getTime();
+        return (
+          <View key={p.lord + p.start.toISOString()} style={{ flexDirection: "row", gap: 8, paddingVertical: 4, borderTopWidth: 1, borderColor: "#e8def6" }}>
+            <Text style={{ ...txt, flex: 1, fontWeight: active ? "800" : "600", color: active ? "#3b1d63" : txt.color }}>{lord(p.lord)}{active ? " ●" : ""}</Text>
+            <Text style={{ ...txt, flex: 1, textAlign: "right" }}>{year(p.start)} – {year(p.end)}</Text>
+          </View>
+        );
+      })}
+      <Text style={{ ...txt, fontSize: 12 }}>
+        {t("From the Moon's nakshatra at birth. A birth time a few minutes off can move dates by weeks.", "जन्म के समय चंद्र नक्षत्र से। जन्म समय में कुछ मिनट का अंतर तिथियों को कुछ सप्ताह खिसका सकता है।")}
+      </Text>
+    </View>
   );
 }
 const accent = "#59318d", ink = "#291b42";

@@ -170,3 +170,18 @@ test('offline birthplace search supports common aliases without guessing a match
  assert.deepEqual(birthInput.matchCities(cities,'Bangalore'),['Bengaluru']);
  assert.deepEqual(birthInput.matchCities(cities,'missing'),[]);
 });
+
+test("Vimshottari dasha: balance, order, antardasha lengths", () => {
+  const { vimshottari, current } = require("./dasha");
+  const a = vimshottari(0, "2000-01-01T00:00:00Z");
+  assert.equal(a.periods[0].lord, "Ketu");
+  assert.equal(a.periods[1].lord, "Venus");
+  assert.equal(a.periods[0].end.toISOString().slice(0, 10), "2006-12-31");
+  const b = vimshottari(46.6666667, "2000-01-01T00:00:00Z");
+  assert.equal(b.balance.lord, "Moon");
+  assert.ok(Math.abs(b.balance.years - 5) < 1e-6);
+  const total = b.periods[0].subs.reduce((s, x) => s + (x.end - x.start), 0) / (365.2425 * 86400000);
+  assert.ok(Math.abs(total - 10) < 1e-9);
+  const c = current(b, new Date("2030-06-01"));
+  assert.equal(c.md.lord, "Jupiter");
+});
