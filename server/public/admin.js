@@ -108,7 +108,9 @@ function render() {
     body.innerHTML = `<div class="stats">${stats.map(([name, count, i]) => `<div class="card"><small>${name}</small><b>${count}</b>${btn("View →", "tab", i, "lite mini")}</div>`).join("")}</div>
  <div class="split"><div class="card"><div class="row spread"><h2>Latest bookings</h2>${btn("See all", "tab", 1)}</div>${data.bookings.slice(0, 5).map(booking).join("") || empty("New consultation requests will appear here.")}</div>
  <div class="hero"><small>APP HOME</small><h2>${esc(c.banner || "Your announcement")}</h2><p>${esc(c.hi || "Add an update for your customers.")}</p>${btn("Edit content", "tab", 5)}</div></div>
- <div class="card"><div class="row spread"><h2>Consultation availability</h2>${btn("Manage slots", "tab", 2)}</div><p class="muted">${c.people.filter((p) => p.visible && p.slots.some((s) => Date.parse(s + ":00+05:30") > Date.now() && !data.bookings.some((b) => b.expert === p.path && b.slot === s && b.status !== "Cancelled"))).length} astrologers have open slots. Add times under Astrologers to enable requests.</p></div>`;
+ <div class="card"><div class="row spread"><h2>Consultation availability</h2>${btn("Manage slots", "tab", 2)}</div><p class="muted">${c.people.filter((p) => p.visible && p.slots.some((s) => Date.parse(s + ":00+05:30") > Date.now() && !data.bookings.some((b) => b.expert === p.path && b.slot === s && b.status !== "Cancelled"))).length} astrologers have open slots. Add times under Astrologers to enable requests.</p></div>
+ <div class="split"><div class="card"><div class="row spread"><h2>App crash reports</h2>${(data.clientErrors||[]).length ? btn("Clear", "clearClientErrors", "", "lite mini") : ""}</div>${(data.clientErrors||[]).slice(0, 8).map((x) => `<details class="msg"><summary>${x.fatal ? "<b>Crash</b> · " : ""}${esc(x.message)} <small>· ${esc(x.platform)} ${esc(x.version)} · ${new Date(x.created).toLocaleString()}</small></summary><pre style="white-space:pre-wrap;font-size:11px">${esc(x.stack || "")}</pre></details>`).join("") || empty("No crashes reported by the app.")}<p class="muted">Sign-in codes: ${esc({ msg91: "SMS via MSG91", dev: "TEST MODE (codes shown in the app)", off: "not configured (password only)" }[data.otpMode] || data.otpMode)}. ${btn("Download backup", "backup", "", "lite mini")}</p></div>
+ <form class="card" id="broadcast"><h2>Send a notification</h2><p class="muted">Goes to all ${data.pushDevices || 0} phones with notifications on.</p>${input("Title", "title", "", "text", 'required maxlength="65"')}${area("Message", "body", "", 180)}<button>Send to all</button></form></div>`;
     return;
   }
   if (page === 5) {
@@ -117,7 +119,7 @@ function render() {
     return;
   }
   body.innerHTML = `${page === 3 ? `<p>Visibility applies to the app catalog only. Manage pricing, stock and orders in Shopify.</p><small>${data.synced ? "Last sync " + new Date(data.synced).toLocaleString() : "Initial catalog snapshot · Sync to retrieve current products"}</small>` : ""}
- <div class="tools"><input id="search" placeholder="Search ${tabs[page].toLowerCase()}" value="${esc(query)}">${page === 1 ? `<select id="filter"><option value="">All statuses</option>${["Payment pending", "Pending", "Confirmed", "Completed", "Cancelled"].map((x) => `<option ${x === filter ? "selected" : ""}>${x}</option>`).join("")}</select>` : ""}${page === 2 ? btn("+ Add astrologer", "edit", -1, "") : page === 3 ? btn("Sync Shopify", "sync", "", "") + '<a class="lite" target="_blank" rel="noopener" href="https://admin.shopify.com/">Shopify admin ↗</a>' : ""}</div><div id="list" class="card"></div>`;
+ <div class="tools"><input id="search" placeholder="Search ${tabs[page].toLowerCase()}" value="${esc(query)}">${page === 1 ? `<select id="filter"><option value="">All statuses</option>${["Payment pending", "Pending", "Confirmed", "Completed", "Cancelled", "Refunded"].map((x) => `<option ${x === filter ? "selected" : ""}>${x}</option>`).join("")}</select>` : ""}${page === 2 ? btn("+ Add astrologer", "edit", -1, "") + btn("Sync from website", "syncPeople", "", "lite") : page === 3 ? btn("Sync Shopify", "sync", "", "") + '<a class="lite" target="_blank" rel="noopener" href="https://admin.shopify.com/">Shopify admin ↗</a>' : ""}</div><div id="list" class="card"></div>`;
   rows();
 }
 function fillReading() {
@@ -164,7 +166,7 @@ function review(i) {
       }[b.status] || [];
   dialog(
     "Consultation · " + esc(b.id),
-    `<p>${pill(b.status)}</p>${b.payment?`<p class="msg">Razorpay · Test mode · ₹${b.payment.amount/100}<br>Order: ${esc(b.payment.order_id||"Creating")}<br>Payment: ${esc(b.payment.payment_id||"Not verified")}<br>Mode: ${esc(b.payment.method||"")}</p>${b.status==="Payment pending"&&b.payment.order_id?btn("Check payment","verifyPayment",i):""}${b.status==="Payment pending"?btn("Discard unpaid test hold","discardTestHold",i):""}`:"<p>No verified payment.</p>"}${text(b.customer, b.phone + " · Unverified number")}<br>${text(b.name, b.slot.replace("T", " ") + " IST · " + (b.fee ? "₹" + b.fee : "Fee on request"))}<p class="msg">${esc(b.topic)}</p><div class="tools">${actions.map((x) => btn({ Confirmed: "Confirm", Cancelled: "Cancel booking", Completed: "Mark completed" }[x], "status", x, x === "Cancelled" ? "lite" : "")).join("")}</div><h3>Conversation</h3>${b.messages.map((m) => `<p class="msg"><b>${esc(m.author)}</b><br>${esc(m.body)}</p>`).join("")}${actions.length ? `<form id="message">${area("Reply to customer", "text", "", 1000)}<button>Send reply</button></form>` : ""}`,
+    `<p>${pill(b.status)}</p>${b.payment?`<p class="msg">Razorpay · ${b.payment.mode==="live"?"LIVE":"Test mode"} · ₹${b.payment.amount/100}<br>Order: ${esc(b.payment.order_id||"Creating")}<br>Payment: ${esc(b.payment.payment_id||"Not verified")}<br>Mode: ${esc(b.payment.method||"")}</p>${b.status==="Payment pending"&&b.payment.order_id?btn("Check payment","verifyPayment",i):""}${b.status==="Payment pending"?btn("Discard unpaid test hold","discardTestHold",i):""}${b.payment.payment_id&&b.status!=="Refunded"&&!(data.refunds||[]).some(r=>r.booking===b.id)?btn("Refund full amount","refund",i,"lite"):""}${(data.refunds||[]).filter(r=>r.booking===b.id).map(r=>`<p class="msg">Refund ${esc(r.refund_id)} · ₹${r.amount/100} · ${esc(r.status)}</p>`).join("")}`:"<p>No verified payment.</p>"}${text(b.customer, b.phone + " · Unverified number")}<br>${text(b.name, b.slot.replace("T", " ") + " IST · " + (b.fee ? "₹" + b.fee : "Fee on request"))}<p class="msg">${esc(b.topic)}</p><div class="tools">${actions.map((x) => btn({ Confirmed: "Confirm", Cancelled: "Cancel booking", Completed: "Mark completed" }[x], "status", x, x === "Cancelled" ? "lite" : "")).join("")}</div><h3>Conversation</h3>${b.messages.map((m) => `<p class="msg"><b>${esc(m.author)}</b><br>${esc(m.body)}</p>`).join("")}${actions.length ? `<form id="message">${area("Reply to customer", "text", "", 1000)}<button>Send reply</button></form>` : ""}`,
   );
   modal.dataset.id = b.id;
 }
@@ -202,6 +204,10 @@ document.addEventListener("click", (e) => {
       return;
     }
     if (a === "refresh") {if(page===13)return orderAction("shopOrdersRefresh");return refresh();}
+    if (a === "clearClientErrors") {await api("clearClientErrors");await refresh();return notify("Crash reports cleared");}
+    if (a === "syncPeople") {const r=await api("syncPeople");await refresh();return notify("Astrologers synced · "+r.updated+" updated, "+r.added+" added");}
+    if (a === "refund" && confirm("Refund the full amount of this consultation through Razorpay? This cannot be undone.")) {const r=await api("refund",{id:data.bookings[+i].id});modal.close();await refresh();return notify("Refund "+r.refundId+" started");}
+    if (a === "backup") {const r=await fetch("/backup/latest",{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw Error("Backup failed");const url=URL.createObjectURL(await r.blob());const l=document.createElement("a");l.href=url;l.download="jeevaniti-backup.db";l.click();URL.revokeObjectURL(url);return notify("Backup downloaded");}
     if (a === "paymentCheck") {await api("paymentCheck");return notify("Razorpay test credentials verified");}
     if (a === "discardTestHold" && confirm("Discard this unpaid TEST hold? Close the checkout on the phone first. This is only for sandbox testing.")) {await api("discardTestHold",{id:data.bookings[+i].id});modal.close();await refresh();return notify("Test hold released");}
     if (a === "verifyPayment") {const r=await api("paymentVerify",{id:data.bookings[+i].id});modal.close();await refresh();return notify(r.paid?"Test payment verified":"Payment not captured yet");}
@@ -267,6 +273,7 @@ document.addEventListener("submit", (e) => {
       for (const k of ["enabled", "buy", "featured"]) b[k] = !!b[k];
     }
     if (f.id === "paymentSettings") b.enabled = !!b.enabled;
+    if (f.id === "broadcast") {if(!confirm("Send this notification to every phone?"))return;const r=await api("broadcast",b);f.reset();return notify("Sent to "+r.sent+" phones");}
     if (f.getAttribute("id") === "expert") {
       b.path = c.people[f.dataset.i]?.path;
       b.visible = !!b.visible;

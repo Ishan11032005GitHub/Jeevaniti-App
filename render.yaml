@@ -1,0 +1,40 @@
+# Render Blueprint for the Jeevaniti app backend (admin panel + mobile API).
+# A persistent disk keeps accounts, bookings and payments across restarts and deploys. Disks need a paid
+# instance type (Starter or above); the free type wipes the database on every restart.
+services:
+  - type: web
+    name: jeevaniti-backend
+    runtime: docker
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: jeevaniti-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: HOST
+        value: 0.0.0.0
+      - key: ADMIN_KEY            # owner key for the admin panel
+        generateValue: true
+      - key: SECRETS_KEY          # encrypts payment keys at rest; keep it, or re-enter keys after changing it
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true
+      - key: MSG91_AUTH_KEY       # SMS sign-in codes (MSG91 Flow API)
+        sync: false
+      - key: MSG91_TEMPLATE_ID    # DLT-approved OTP template with an ##otp## variable
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: EXPO_ACCESS_TOKEN    # only if "enhanced push security" is on in Expo
+        sync: false
+      - key: ALLOW_REMOTE_PAYMENT_ADMIN
+        value: "1"
+      - key: ALLOW_LIVE_PAYMENTS  # set to 1 only when ready for real money
+        value: "0"

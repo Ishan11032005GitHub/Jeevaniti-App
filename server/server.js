@@ -1,5 +1,9 @@
 const studio = require("./studio");
 const pay = require("./payments");
+const secrets = require("./secrets");
+const otpLib = require("./otp");
+const pushLib = require("./push");
+const feed = require("./people-feed");
 const shopOrders = require("./shop-orders").createReader();
 const http = require("node:http"),
   fs = require("node:fs"),
@@ -29,7 +33,11 @@ CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,uid TEXT,expert TEXT,nam
 CREATE UNIQUE INDEX IF NOT EXISTS one_slot ON bookings(expert,slot) WHERE status!='Cancelled';
 CREATE TABLE IF NOT EXISTS consultation_payments(booking TEXT PRIMARY KEY,order_id TEXT UNIQUE,amount INTEGER NOT NULL,payment_id TEXT UNIQUE,mode TEXT NOT NULL,method TEXT,created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,booking TEXT,author TEXT,body TEXT,created INTEGER);
+CREATE TABLE IF NOT EXISTS refunds(booking TEXT PRIMARY KEY,refund_id TEXT UNIQUE,amount INTEGER,status TEXT,created INTEGER);
+CREATE TABLE IF NOT EXISTS client_errors(id INTEGER PRIMARY KEY,message TEXT,stack TEXT,version TEXT,platform TEXT,fatal INTEGER,created INTEGER);
 `);
+const otp = otpLib.create(db);
+const push = pushLib.create(db);
 const run = (sql, ...a) => db.prepare(sql).run(...a),
   all = (sql, ...a) => db.prepare(sql).all(...a),
   one = (sql, ...a) => db.prepare(sql).get(...a);
@@ -52,6 +60,34 @@ if (!get("config"))
     readings: {},
   });
 if (!get("catalog")) put("catalog", require("./seed/catalog.json"));
+// Payment keys are stored encrypted. Older databases kept them in plain text: seal them now.
+{
+  const stored = get("razorpay_test_credentials");
+  if (stored && stored.sealed !== "v1") put("razorpay_test_credentials", secrets.seal(stored, admin));
+}
+const readCredentials = () => secrets.open(get("razorpay_test_credentials"), admin);
+// Confirms a booking once its payment is captured (shared by app verification and the Razorpay webhook).
+function confirmPaid(bookingId, paymentId) {
+  db.exec("BEGIN IMMEDIATE");
+  let confirmed = false;
+  try {
+    const b = one("SELECT status FROM bookings WHERE id=?", bookingId);
+    const p = one("SELECT payment_id FROM consultation_payments WHERE booking=?", bookingId);
+    check(b?.status === "Payment pending" || p?.payment_id === paymentId, "Test hold is closed", 409);
+    run("UPDATE consultation_payments SET payment_id=? WHERE booking=? AND payment_id IS NULL", paymentId, bookingId);
+    confirmed = run("UPDATE bookings SET status='Confirmed' WHERE id=? AND status='Payment pending'", bookingId).changes > 0;
+    db.exec("COMMIT");
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+  if (confirmed) notifyBooking(bookingId, "Booking confirmed", "Your consultation with {name} on {when} is confirmed.");
+}
+function whenLabel(slot) {
+  const d = new Date(time(slot));
+  return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+function notifyBooking(id, title, text) {
+  const b = one("SELECT uid,name,slot FROM bookings WHERE id=?", id);
+  if (b?.uid) push.toUser(b.uid, title, text.replace("{name}", b.name).replace("{when}", whenLabel(b.slot)), { screen: "bookings", id }).catch(() => {});
+}
 function check(ok, msg = "Invalid input", status = 400) {
   if (!ok) throw Object.assign(Error(msg), { status });
 }
@@ -152,7 +188,41 @@ async function api(route, b, token, ip) {
     const hidden=get("config").hidden;
     return {products:get("catalog").filter(p=>!hidden.includes(p.path))};
   }
-  if (["/auth", "/owner"].includes(route)) throttle(ip);
+  if (["/auth", "/owner", "/otpSend", "/otpLogin", "/resetPassword", "/clientError"].includes(route)) throttle(ip);
+  if (route === "/clientError") {
+    const message = str(String(b.message || "").slice(0, 500), 500, 1);
+    run("INSERT INTO client_errors(message,stack,version,platform,fatal,created) VALUES(?,?,?,?,?,?)", message,
+      String(b.stack || "").slice(0, 4000), String(b.version || "").slice(0, 20), String(b.platform || "").slice(0, 20), b.fatal ? 1 : 0, Date.now());
+    run("DELETE FROM client_errors WHERE id NOT IN (SELECT id FROM client_errors ORDER BY id DESC LIMIT 500)");
+    return { ok: true };
+  }
+  const mobile = (x) => { const p = str(x, 10, 10); check(/^[6-9]\d{9}$/.test(p), "Enter an Indian mobile number"); return p; };
+  if (route === "/otpSend") {
+    check(otp.enabled(), "SMS verification is not configured on the server", 503);
+    const phone = mobile(b.phone), purpose = b.purpose;
+    check(["register", "reset", "login"].includes(purpose), "Invalid request");
+    const known = !!one("SELECT id FROM users WHERE phone=?", phone);
+    if (purpose === "register") check(!known, "Mobile already registered. Sign in instead.", 409);
+    else if (!known) return { sent: true }; // do not reveal which numbers are registered
+    return otp.send(phone, purpose);
+  }
+  if (route === "/otpLogin") {
+    const phone = mobile(b.phone);
+    otp.verify(phone, "login", b.otp);
+    const user = one("SELECT * FROM users WHERE phone=?", phone);
+    check(user, "Check mobile or code", 401);
+    return { ...issue(user.id), name: user.name, phone };
+  }
+  if (route === "/resetPassword") {
+    const phone = mobile(b.phone), pw = str(b.password, 100, 8);
+    otp.verify(phone, "reset", b.otp);
+    const user = one("SELECT * FROM users WHERE phone=?", phone);
+    check(user, "Check mobile or code", 401);
+    const salt = rnd();
+    run("UPDATE users SET salt=?,pw=? WHERE id=?", salt, await derive(pw, salt), user.id);
+    run("DELETE FROM sessions WHERE uid=?", user.id);
+    return { ...issue(user.id), name: user.name, phone };
+  }
   if (route === "/owner") {
     check(
       crypto.timingSafeEqual(
@@ -173,6 +243,7 @@ async function api(route, b, token, ip) {
     if (b.register === true) {
       check(name.length >= 2, "Enter name");
       check(!user, "Mobile already registered", 409);
+      if (otp.enabled()) otp.verify(phone, "register", b.otp);
       const salt = rnd(),
         id = rnd(),
         pass = await derive(pw, salt);
@@ -198,7 +269,7 @@ async function api(route, b, token, ip) {
   }
   const c = studio.ready(get("config"));
   const paymentConfig = get("payment_config") || {provider:"razorpay",enabled:false};
-  const credentials = get("razorpay_test_credentials");
+  const credentials = readCredentials();
   const paymentSettings = pay.publicSettings(paymentConfig, credentials);
   const shopProvider = get("shop_payment_provider") === "razorpay" ? "razorpay" : "shiprocket";
   const shopPaymentSettings = {provider:shopProvider, enabled:shopProvider==="shiprocket" && c.studio.settings.enabled, integration:shopProvider==="shiprocket"?"store_hosted":"not_connected"};
@@ -226,6 +297,7 @@ async function api(route, b, token, ip) {
           ) || null,
       },
       hidden: c.hidden,
+      auth: { otp: otp.enabled() },
       banner: c.banner,
       hi: c.hi,
       readings: c.readings,
@@ -242,6 +314,29 @@ async function api(route, b, token, ip) {
     return { ok: true };
   }
   const owner = uid === "owner";
+  if (!owner && route === "/pushToken") {
+    check(push.valid(b.token), "Invalid push token");
+    push.register(uid, b.token, b.platform);
+    return { ok: true };
+  }
+  if (!owner && route === "/deleteAccount") {
+    const user = one("SELECT * FROM users WHERE id=?", uid);
+    const pass = await derive(str(b.password, 100, 1), user.salt);
+    check(crypto.timingSafeEqual(Buffer.from(pass), Buffer.from(user.pw)), "Password is wrong", 401);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      // Unpaid future requests are cancelled. Paid bookings stay (anonymised) for accounts and refunds.
+      run("UPDATE bookings SET status='Cancelled' WHERE uid=? AND status IN ('Pending','Payment pending')", uid);
+      run("UPDATE bookings SET uid='deleted' WHERE uid=?", uid);
+      run("DELETE FROM feedback WHERE uid=? AND status!='Approved'", uid);
+      run("UPDATE feedback SET uid=?,author='Former customer' WHERE uid=?", "deleted:" + rnd().slice(0, 12), uid);
+      run("DELETE FROM sessions WHERE uid=?", uid);
+      run("DELETE FROM users WHERE id=?", uid);
+      db.exec("COMMIT");
+    } catch (e) { db.exec("ROLLBACK"); throw e; }
+    push.forget(uid);
+    return { deleted: true };
+  }
   if(route==="/shopPaymentSettings"){
     check(owner,"Access denied",403);
     check(["shiprocket","razorpay"].includes(b.provider),"Choose a gateway");
@@ -251,7 +346,7 @@ async function api(route, b, token, ip) {
   }
   if(route==="/paymentSettings"){
     check(owner,"Access denied",403);
-    check(["127.0.0.1","::1","::ffff:127.0.0.1"].includes(ip),"Open admin on this computer at 127.0.0.1 to configure payments",403);
+    check(["127.0.0.1","::1","::ffff:127.0.0.1"].includes(ip)||process.env.ALLOW_REMOTE_PAYMENT_ADMIN==="1","Open admin on this computer at 127.0.0.1 to configure payments (or set ALLOW_REMOTE_PAYMENT_ADMIN=1 on an HTTPS server)",403);
     check(["razorpay","shiprocket"].includes(b.provider),"Choose a gateway");
     check(b.rev===c.rev,"Another edit was saved. Refresh first.",409);
     let next=credentials;
@@ -265,7 +360,7 @@ async function api(route, b, token, ip) {
     check(get("config").rev===c.rev,"Another edit was saved. Refresh first.",409);
     if(next!==credentials){
       check(!one("SELECT p.booking FROM consultation_payments p JOIN bookings b ON b.id=p.booking WHERE p.payment_id IS NULL AND b.status='Payment pending'"),"Resolve outstanding test payments before changing keys",409);
-      put("razorpay_test_credentials",next);
+      put("razorpay_test_credentials",secrets.seal(next,admin));
     }
     put("payment_config",{provider:b.provider,enabled:b.enabled===true});
     c.rev++;put("config",c);return {ok:true};
@@ -285,7 +380,7 @@ async function api(route, b, token, ip) {
     db.exec("BEGIN IMMEDIATE");
     try{
       run("INSERT INTO bookings VALUES(?,?,?,?,?,?,?,?,?)",id,uid,p.path,p.name,b.slot,p.fee,topic,"Payment pending",Date.now());
-      run("INSERT INTO consultation_payments VALUES(?,NULL,?,NULL,'test',?,?)",id,amount,b.mode,Date.now());
+      run("INSERT INTO consultation_payments VALUES(?,NULL,?,NULL,?,?,?)",id,amount,pay.modeOf(credentials.keyId),b.mode,Date.now());
       db.exec("COMMIT");
     }catch(e){db.exec("ROLLBACK");throw e;}
     try{
@@ -301,7 +396,7 @@ async function api(route, b, token, ip) {
   if(route==="/discardTestHold"){
     check(owner,"Access denied",403);
     const id=str(b.id,64,1), attempt=one("SELECT * FROM consultation_payments WHERE booking=?",id);
-    check(attempt?.mode==="test"&&!attempt.payment_id&&one("SELECT status FROM bookings WHERE id=?",id)?.status==="Payment pending","No open test hold",409);
+    check(["test","live"].includes(attempt?.mode)&&!attempt.payment_id&&one("SELECT status FROM bookings WHERE id=?",id)?.status==="Payment pending","No open test hold",409);
     if(attempt.order_id){
       const result=await pay.gateway(credentials,"orders/"+attempt.order_id+"/payments");
       check(!result.items?.some(x=>x.status==='captured'||x.status==='authorized'),"Payment may have succeeded. Check payment first.",409);
@@ -322,12 +417,7 @@ async function api(route, b, token, ip) {
     const result=await pay.gateway(credentials,"orders/"+attempt.order_id+"/payments");
     const captured=result.items?.find(x=>pay.verifiedPayment(x,attempt));
     if(captured){
-      db.exec("BEGIN IMMEDIATE");try{
-        check(one("SELECT status FROM bookings WHERE id=?",booking.id)?.status==='Payment pending'||one("SELECT payment_id FROM consultation_payments WHERE booking=?",booking.id)?.payment_id===captured.id,"Test hold is closed",409);
-        run("UPDATE consultation_payments SET payment_id=? WHERE booking=? AND payment_id IS NULL",captured.id,booking.id);
-        run("UPDATE bookings SET status='Confirmed' WHERE id=? AND status='Payment pending'",booking.id);
-        db.exec("COMMIT");
-      }catch(e){db.exec("ROLLBACK");throw e;}return {paid:true,id:booking.id};
+      confirmPaid(booking.id,captured.id);return {paid:true,id:booking.id};
     }
     if(route==="/paymentResume"){
       check(!owner&&booking.status==="Payment pending"&&paymentSettings.enabled&&time(booking.slot)>Date.now(),"Payment unavailable; contact support",409);
@@ -371,6 +461,7 @@ async function api(route, b, token, ip) {
       str(b.text, 1000, 1),
       Date.now(),
     );
+    if (owner) notifyBooking(item.id, "New message from Jeevaniti", "The team replied about your consultation with {name}.");
     return { ok: true };
   }
   if (route === "/status") {
@@ -393,6 +484,7 @@ async function api(route, b, token, ip) {
       409,
     );
     run("UPDATE bookings SET status=? WHERE id=?", b.status, item.id);
+    if (owner) notifyBooking(item.id, "Booking " + b.status.toLowerCase(), "Your consultation with {name} on {when} is now " + b.status.toLowerCase() + ".");
     return { ok: true };
   }
   if (!owner) {
@@ -412,8 +504,35 @@ async function api(route, b, token, ip) {
     if (route === "/shopOrdersDisconnect") return shopOrders.disconnect();
     check(false, "Unknown action", 404);
   }
+  if (route === "/refund") {
+    const id = str(b.id, 64, 1), attempt = one("SELECT * FROM consultation_payments WHERE booking=?", id);
+    check(attempt?.payment_id, "No captured payment for this booking", 409);
+    check(!one("SELECT 1 FROM refunds WHERE booking=?", id), "Already refunded", 409);
+    const r = await pay.gateway(credentials, "payments/" + attempt.payment_id + "/refund", { amount: attempt.amount, speed: "normal", notes: { booking: id } });
+    check(/^rfnd_[A-Za-z0-9]+$/.test(r.id || ""), "Unexpected Razorpay refund", 502);
+    run("INSERT INTO refunds VALUES(?,?,?,?,?)", id, r.id, r.amount, r.status || "pending", Date.now());
+    run("UPDATE bookings SET status='Refunded' WHERE id=?", id);
+    notifyBooking(id, "Refund started", "Your payment for the consultation with {name} is being refunded.");
+    return { ok: true, refundId: r.id, status: r.status };
+  }
+  if (route === "/broadcast") {
+    const title = str(b.title, 65, 2), text = str(b.body, 180, 2);
+    return push.toAll(title, text, { screen: "home" });
+  }
+  if (route === "/clearClientErrors") { run("DELETE FROM client_errors"); return { ok: true }; }
+  if (route === "/syncPeople") {
+    const profiles = await feed.fetchProfiles();
+    const fresh = studio.ready(get("config"));
+    const counts = feed.merge(fresh, profiles);
+    fresh.rev++; put("config", fresh);
+    return { ok: true, ...counts };
+  }
   if (route === "/dashboard")
     return {
+      clientErrors: all("SELECT id,message,stack,version,platform,fatal,created FROM client_errors ORDER BY id DESC LIMIT 100"),
+      pushDevices: push.count(),
+      otpMode: otp.mode(),
+      refunds: all("SELECT * FROM refunds ORDER BY created DESC"),
       feedback:all("SELECT id,path,author,rating,body,status,created,uid IS NULL AS curated FROM feedback ORDER BY (status='Pending') DESC,created DESC"),
       config: c,
       paymentSettings,
@@ -511,6 +630,37 @@ const files = {
   "/style.css": ["style.css", "text/css"],
   "/icon.png": ["icon.png", "image/png"],
 };
+// Daily backups: a consistent copy of the database in DATA_DIR/backups, the newest 7 kept.
+function backupNow() {
+  const folder = path.join(dir, "backups");
+  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const file = path.join(folder, "jeevaniti-" + new Date().toISOString().slice(0, 10) + ".db");
+  if (!fs.existsSync(file)) db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'");
+  const old = fs.readdirSync(folder).filter((f) => /^jeevaniti-\d{4}-\d\d-\d\d\.db$/.test(f)).sort().slice(0, -7);
+  for (const f of old) fs.rmSync(path.join(folder, f), { force: true });
+  return file;
+}
+// Reminder about one hour before a confirmed consultation.
+async function sendReminders() {
+  const soon = all("SELECT id,slot FROM bookings WHERE status='Confirmed' AND id NOT IN (SELECT booking FROM reminders)")
+    .filter((b) => { const t = time(b.slot) - Date.now(); return t > 0 && t <= 65 * 60000; });
+  for (const b of soon) {
+    run("INSERT OR IGNORE INTO reminders VALUES(?,?)", b.id, Date.now());
+    notifyBooking(b.id, "Consultation in about an hour", "Your consultation with {name} starts at {when}.");
+  }
+}
+async function syncPeopleQuietly() {
+  try {
+    const profiles = await feed.fetchProfiles(), c = studio.ready(get("config"));
+    feed.merge(c, profiles); c.rev++; put("config", c);
+  } catch {}
+}
+function startTimers() {
+  const every = (ms, fn) => { const t = setInterval(() => Promise.resolve().then(fn).catch(() => {}), ms); t.unref(); };
+  every(5 * 60000, sendReminders);
+  every(6 * 3600000, () => backupNow());
+  if (process.env.ASTROLOGER_FEED_SYNC !== "0") { setTimeout(syncPeopleQuietly, 15000).unref(); every(6 * 3600000, syncPeopleQuietly); }
+}
 const server = http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
@@ -539,6 +689,29 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(path.join(__dirname, "public", name)));
     }
     if (url === "/health") return send(200, { ok: true });
+    // Razorpay webhook (Dashboard > Webhooks: URL https://<server>/webhooks/razorpay, events payment.captured,
+    // order.paid, refund.processed; secret = RAZORPAY_WEBHOOK_SECRET). Confirms bookings even if the app closes.
+    if (req.method === "POST" && url === "/webhooks/razorpay") {
+      let raw = "";
+      req.setEncoding("utf8");
+      for await (const piece of req) { raw += piece; check(raw.length < 200000, "Request too large", 413); }
+      check(pay.webhookOK(process.env.RAZORPAY_WEBHOOK_SECRET, raw, req.headers["x-razorpay-signature"]), "Bad signature", 401);
+      const event = JSON.parse(raw), p = event?.payload?.payment?.entity, rf = event?.payload?.refund?.entity;
+      if ((event.event === "payment.captured" || event.event === "order.paid") && p?.order_id) {
+        const attempt = one("SELECT * FROM consultation_payments WHERE order_id=?", p.order_id);
+        if (attempt && pay.verifiedPayment(p, attempt)) { try { confirmPaid(attempt.booking, p.id); } catch {} }
+      }
+      if (event.event === "refund.processed" && rf?.id) run("UPDATE refunds SET status='processed' WHERE refund_id=?", rf.id);
+      return send(200, { ok: true });
+    }
+    // Owner-only download of the newest daily backup (Authorization: Bearer <owner session token>).
+    if (req.method === "GET" && url === "/backup/latest") {
+      const token = (req.headers.authorization || "").replace(/^Bearer /, "");
+      check(one("SELECT uid FROM sessions WHERE digest=? AND expires>?", hash(token), Date.now())?.uid === "owner", "Sign in again", 401);
+      const file = backupNow();
+      res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="' + path.basename(file) + '"' });
+      return fs.createReadStream(file).pipe(res);
+    }
     check(
       req.method === "POST" &&
         url.startsWith("/api/") &&
@@ -582,6 +755,7 @@ const server = http.createServer(async (req, res) => {
 });
 if (require.main === module) {
   const port = Number(process.env.PORT || 4317);
+  startTimers();
   server.listen(port, process.env.HOST || "127.0.0.1", () => {
     console.log("Admin panel: http://127.0.0.1:" + port);
     if (!process.env.ADMIN_KEY)
@@ -603,4 +777,4 @@ if (require.main === module) {
       ]);
   });
 }
-module.exports = { server, db };
+module.exports = { server, db, backupNow, sendReminders };
