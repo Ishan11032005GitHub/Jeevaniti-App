@@ -626,7 +626,7 @@ const files = {
   "/editor.js": ["editor.js", "application/javascript"],
   "/labels.json": ["labels.json", "application/json"],
   "/wordmark.png": ["wordmark.png", "image/png"],
-  "/": ["index.html", "text/html"],
+  "/admin": ["index.html", "text/html"],
   "/admin.js": ["admin.js", "application/javascript"],
   "/style.css": ["style.css", "text/css"],
   "/icon.png": ["icon.png", "image/png"],
@@ -684,6 +684,7 @@ const server = http.createServer(async (req, res) => {
       });
       return res.end(img.bytes);
     }
+    if (req.method === "GET" && url === "/") return send(200, { ok: true, service: "Jeevaniti API" });
     if (req.method === "GET" && Object.hasOwn(files, url)) {
       const [name, mime] = files[url];
       res.writeHead(200, { "Content-Type": mime });
@@ -758,7 +759,7 @@ if (require.main === module) {
   const port = Number(process.env.PORT || 4317);
   startTimers();
   server.listen(port, process.env.HOST || "127.0.0.1", () => {
-    console.log("Admin panel: http://127.0.0.1:" + port);
+    console.log("Admin panel: http://127.0.0.1:" + port + "/admin");
     if (!process.env.ADMIN_KEY)
       console.log("Private admin key (do not share): " + admin);
     let addresses = {};
@@ -774,7 +775,7 @@ if (require.main === module) {
         "/c",
         "start",
         "",
-        "http://127.0.0.1:" + port,
+        "http://127.0.0.1:" + port + "/admin",
       ]);
   });
 }
