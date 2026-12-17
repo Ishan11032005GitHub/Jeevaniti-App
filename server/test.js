@@ -23,6 +23,13 @@ test("admin / app sync, auth, concurrency, chat, status and privacy", async (t) 
     pay.gateway=originalGateway;
     fs.rmSync(temp, { recursive: true, force: true });
   });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const root = await fetch(base + "/");
+  assert.equal(root.status, 200);
+  assert.deepEqual(await root.json(), { ok: true, service: "Jeevaniti API" });
+  const adminPage = await fetch(base + "/admin");
+  assert.equal(adminPage.status, 200);
+  assert.match(await adminPage.text(), /Jeevaniti · Admin/);
   const post = async (route, b = {}, token = "", expected = 200) => {
     const res = await fetch(
       "http://127.0.0.1:" + server.address().port + "/api/" + route,
