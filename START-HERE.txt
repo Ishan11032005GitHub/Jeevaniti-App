@@ -12,7 +12,7 @@ Jeevaniti V7.12 — app build 1.6.0 (see V7.12-CHANGES.txt)
 
 Jeevaniti V7.11 Online Test — app build 1.5.10
 1. Extract this ZIP to a new folder.
-2. Double-click Build-Android.cmd. Online URL is already configured: https://jeevaniti-backend-test.onrender.com
+2. Double-click Build-Android.cmd. Online URL is already configured: https://jeevaniti-backend-test-7cvf.onrender.com
 3. Let the script prepare the India dataset and build the APK. Do not select a Wi-Fi IP.
 4. Open the new EAS build link on your phone and install the new test APK.
 5. Sign in only with dummy data. Do not accept real payments or publicly distribute the test APK.
