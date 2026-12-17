@@ -21,6 +21,20 @@ const tabs = [
     "Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces".split(
       " ",
     );
+// Remembered admin key: stored on this browser only. Open /#key=YOUR_KEY once to sign in a new device.
+(() => { const m = location.hash.match(/key=([^&]+)/); if (m) { try { localStorage.setItem("ownerKey", decodeURIComponent(m[1])); } catch {} history.replaceState(null, "", location.pathname + location.search); } })();
+let autoTried = false;
+async function autoSignIn() {
+  let key = null; try { key = localStorage.getItem("ownerKey"); } catch {}
+  if (!key || autoTried) return;
+  autoTried = true;
+  try {
+    token = (await api("owner", { key })).token;
+    sessionStorage.setItem("owner", token);
+    autoTried = false; page = 0;
+    await refresh();
+  } catch { try { localStorage.removeItem("ownerKey"); } catch {} }
+}
 let token = sessionStorage.getItem("owner"),
   data,
   c,
@@ -64,7 +78,8 @@ function login() {
   data = c = null;
   orderState = null;
   orderSourceFilter = "all";
-  app.innerHTML = `<form class="login" id="login"><img src="/wordmark.png" alt="जीवननीति"><h1>Jeevaniti Admin</h1><p class="muted">Enter the private key shown in your server window.</p>${input("Admin key", "key", "", "password", 'required autocomplete="current-password"')}<button>Sign in →</button></form>`;
+  app.innerHTML = `<form class="login" id="login"><img src="/wordmark.png" alt="जीवननीति"><h1>Jeevaniti Admin</h1><p class="muted">Enter your admin key once. This browser will remember it.</p>${input("Admin key", "key", "", "password", 'required autocomplete="current-password"')}<button>Sign in →</button></form>`;
+  autoSignIn();
 }
 async function api(route, body = {}) {
   const r = await fetch("/api/" + route, {
@@ -214,6 +229,7 @@ document.addEventListener("click", (e) => {
     if (a === "logout") {
       await api("shopOrdersDisconnect").catch(()=>{});
       await api("logout");
+      try { localStorage.removeItem("ownerKey"); } catch {}
       return login();
     }
     if (a === "edit") return edit(+i);
@@ -266,6 +282,7 @@ document.addEventListener("submit", (e) => {
     if (f.getAttribute("id") === "login") {
       token = (await api("owner", b)).token;
       sessionStorage.setItem("owner", token);
+      try { localStorage.setItem("ownerKey", b.key); } catch {}
       page = 0;
       return refresh();
     }
