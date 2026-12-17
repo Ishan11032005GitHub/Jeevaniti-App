@@ -26,7 +26,10 @@ test("admin / app sync, auth, concurrency, chat, status and privacy", async (t) 
   const base = "http://127.0.0.1:" + server.address().port;
   const root = await fetch(base + "/");
   assert.equal(root.status, 200);
-  assert.deepEqual(await root.json(), { ok: true, service: "Jeevaniti API" });
+  assert.match(await root.text(), /Jeevaniti — testing dashboard/);
+  const demoScript = await fetch(base + "/demo.js");
+  assert.equal(demoScript.status, 200);
+  assert.match(await demoScript.text(), /Simulate refund/);
   const adminPage = await fetch(base + "/admin");
   assert.equal(adminPage.status, 200);
   assert.match(await adminPage.text(), /Jeevaniti · Admin/);
