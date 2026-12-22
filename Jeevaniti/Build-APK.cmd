@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo Jeevaniti 1.6.0 - Android preview
+echo Jeevaniti 1.6.1 - Android preview
 echo This will install dependencies and submit this project to Expo EAS.
 echo Linked project: @chat785gpt/jeevaniti-mobile
 where node >nul || goto failed
@@ -17,7 +17,7 @@ if not exist .git (
  if errorlevel 1 goto failed
  git add -- .gitignore *.js *.cjs *.json assets README.md Build-APK.cmd
  if errorlevel 1 goto failed
- git -c user.name="Jeevaniti" -c user.email="build@jeevaniti.invalid" commit -m "Jeevaniti Android preview 1.6.0"
+ git -c user.name="Jeevaniti" -c user.email="build@jeevaniti.invalid" commit -m "Jeevaniti Android preview 1.6.1"
  if errorlevel 1 goto failed
 )
 call npx --yes eas-cli@28.3.1 build --platform android --profile preview

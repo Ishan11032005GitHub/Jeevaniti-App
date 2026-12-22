@@ -1,7 +1,8 @@
 const { root } = require("./core");
 // Drishti AI (Jeevaniti's own assistant). Exact host only — never all of onrender.com.
 const DRISHTI = "https://drishti-2oe9.onrender.com/";
-const EXACT = ["drishti-2oe9.onrender.com"];
+// Vedic and Western Drishti (the Western switch inside Drishti opens the second host).
+const EXACT = ["drishti-2oe9.onrender.com", "drishti-western.onrender.com"];
 function allowed(url) {
   if (typeof url !== "string" || /[\s\\]/.test(url)) return false;
   const m = url.match(/^https:\/\/([a-z0-9.-]+)(?::443)?(?:[/?#]|$)/i);

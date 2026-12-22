@@ -47,8 +47,11 @@ test("only approved HTTPS destinations inside app", () => {
     "https://accounts.shopify.com/",
     "https://jeevaniti.com/cart/123:1",
     "https://api.razorpay.com/",
+    "https://drishti-2oe9.onrender.com/",
+    "https://drishti-western.onrender.com/?mode=western",
   ])
     assert.ok(allowed(u));
+  for (const u of ["https://evil.onrender.com/", "https://drishti-western.onrender.com.evil.com/"]) assert.equal(allowed(u), false);
   for (const p of require("./directory.json"))
     assert.ok(allowed(booking(p.path)));
 });
