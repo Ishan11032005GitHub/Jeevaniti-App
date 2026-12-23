@@ -721,6 +721,22 @@ const server = http.createServer(async (req, res) => {
       if (event.event === "refund.processed" && rf?.id) run("UPDATE refunds SET status='processed' WHERE refund_id=?", rf.id);
       return send(200, { ok: true });
     }
+    // Read-only booking overview for the Jeevaniti ops assistant (Drishti server), signed with AUTOMATION_SECRET.
+    if (req.method === "POST" && url === "/ops/bookings") {
+      const secret = process.env.AUTOMATION_SECRET;
+      let raw = "";
+      req.setEncoding("utf8");
+      for await (const piece of req) { raw += piece; check(raw.length < 4000, "Request too large", 413); }
+      const want = secret ? "sha256=" + crypto.createHmac("sha256", secret).update(raw).digest("hex") : "";
+      const got = String(req.headers["x-jeevaniti-signature"] || "");
+      check(secret && got.length === want.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want)), "Access denied", 401);
+      const b = JSON.parse(raw || "{}");
+      check(Math.abs(Date.now() - Number(b.ts || 0)) < 600000, "Access denied", 401);
+      const rows = all("SELECT b.id,b.name expert,b.slot,b.fee,b.topic,b.status,b.created,u.name customer,u.phone FROM bookings b LEFT JOIN users u ON u.id=b.uid ORDER BY b.slot");
+      const from = Date.now() - 7 * 86400000, to = Date.now() + 30 * 86400000;
+      return send(200, { ok: true, bookings: rows.filter((r) => { const t = time(r.slot); return t >= from && t <= to; })
+        .map((r) => ({ ...r, when: whenLabel(r.slot), phone: r.phone ? String(r.phone).replace(/^(.*)(\d{4})$/, (m, a, z) => a.replace(/\d/g, "•") + z) : "" })) });
+    }
     // Owner-only download of the newest daily backup (Authorization: Bearer <owner session token>).
     if (req.method === "GET" && url === "/backup/latest") {
       const token = (req.headers.authorization || "").replace(/^Bearer /, "");
