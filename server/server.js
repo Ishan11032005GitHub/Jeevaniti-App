@@ -78,11 +78,23 @@ function confirmPaid(bookingId, paymentId) {
     confirmed = run("UPDATE bookings SET status='Confirmed' WHERE id=? AND status='Payment pending'", bookingId).changes > 0;
     db.exec("COMMIT");
   } catch (e) { db.exec("ROLLBACK"); throw e; }
-  if (confirmed) notifyBooking(bookingId, "Booking confirmed", "Your consultation with {name} on {when} is confirmed.");
+  if (confirmed) { notifyBooking(bookingId, "Booking confirmed", "Your consultation with {name} on {when} is confirmed."); waBooking(bookingId, "confirmed"); }
 }
 function whenLabel(slot) {
   const d = new Date(time(slot));
   return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+// WhatsApp booking messages are sent by the Drishti server (one WhatsApp number for the whole business).
+// Signed with AUTOMATION_SECRET; does nothing until that secret is set.
+function waBooking(id, event) {
+  const secret = process.env.AUTOMATION_SECRET;
+  if (!secret) return;
+  const b = one("SELECT b.id,b.name,b.slot,u.name customer,u.phone FROM bookings b JOIN users u ON u.id=b.uid WHERE b.id=?", id);
+  if (!b?.phone) return;
+  const body = JSON.stringify({ event, id: b.id, phone: b.phone, customer: b.customer || "", expert: b.name, when: whenLabel(b.slot), ts: Date.now() });
+  const sig = "sha256=" + require("crypto").createHmac("sha256", secret).update(body).digest("hex");
+  fetch(process.env.DRISHTI_AUTOMATION_URL || "https://drishti-2oe9.onrender.com/api/automation/booking", { method: "POST", headers: { "Content-Type": "application/json", "X-Jeevaniti-Signature": sig }, body, signal: AbortSignal.timeout(90000) })
+    .then((r) => { if (!r.ok) console.warn("[whatsapp] booking", event, r.status); }).catch((e) => console.warn("[whatsapp] booking", event, e.message));
 }
 function notifyBooking(id, title, text) {
   const b = one("SELECT uid,name,slot FROM bookings WHERE id=?", id);
@@ -486,6 +498,7 @@ async function api(route, b, token, ip) {
     );
     run("UPDATE bookings SET status=? WHERE id=?", b.status, item.id);
     if (owner) notifyBooking(item.id, "Booking " + b.status.toLowerCase(), "Your consultation with {name} on {when} is now " + b.status.toLowerCase() + ".");
+    if (owner && (b.status === "Confirmed" || b.status === "Cancelled")) waBooking(item.id, b.status.toLowerCase());
     return { ok: true };
   }
   if (!owner) {
@@ -648,6 +661,7 @@ async function sendReminders() {
   for (const b of soon) {
     run("INSERT OR IGNORE INTO reminders VALUES(?,?)", b.id, Date.now());
     notifyBooking(b.id, "Consultation in about an hour", "Your consultation with {name} starts at {when}.");
+    waBooking(b.id, "reminder");
   }
 }
 async function syncPeopleQuietly() {
